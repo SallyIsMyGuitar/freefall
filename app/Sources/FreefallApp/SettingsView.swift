@@ -152,6 +152,8 @@ struct SettingsView: View {
         }
     }
 
+    var chosenProvider: BrainLaunch.Provider { BrainLaunch.provider(named: state.provider) }
+
     var brainSection: some View {
         Section(header: FormHeader("Brain")) {
             LabeledContent("Brain") {
@@ -182,6 +184,17 @@ struct SettingsView: View {
                     }.labelsHidden().frame(width: 110)
                     TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 130)
                         .onSubmit { state.brainSettingsChanged() }
+                }
+            }
+            if !chosenProvider.modelChoices.isEmpty {
+                Picker("Model", selection: Binding(get: { state.model }, set: { id in
+                    state.model = id
+                    state.brainSettingsChanged()
+                })) {
+                    ForEach(chosenProvider.modelChoices, id: \.id) { Text($0.name).tag($0.id) }
+                    if !chosenProvider.modelChoices.contains(where: { $0.id == state.model }) {
+                        Text("Other").tag(state.model)
+                    }
                 }
             }
             ModelPicksNote(provider: state.provider, model: state.model)
@@ -232,7 +245,7 @@ struct SettingsView: View {
                     }
                 }
                 if keyDraft.saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
-                Text("Keys stay in your login Keychain. Freefall hands the selected model's key (and the OpenAI key, for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
+                Text("Keys stay in your login Keychain. Freefall hands the selected model's key (and the OpenAI key, for speech to text and the safety check) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
         }
@@ -404,6 +417,7 @@ struct SettingsView: View {
                 Picker("Voice engine", selection: $state.voiceEngine) {
                     Text("On this Mac").tag(SpeechSettings.Engine.system)
                     Text("OpenAI (cloud)").tag(SpeechSettings.Engine.openai)
+                    Text("Mistral (cloud)").tag(SpeechSettings.Engine.mistral)
                 }
                 .disabled(!state.voiceOn)
                 .onChange(of: state.voiceEngine) { _, _ in state.voiceName = "" }
@@ -411,6 +425,8 @@ struct SettingsView: View {
                     Text("Default").tag("")
                     if state.voiceEngine == .system {
                         ForEach(SystemSpeech.voices, id: \.id) { v in Text(v.name).tag(v.id) }
+                    } else if state.voiceEngine == .mistral {
+                        ForEach(SpeechSettings.mistralVoices, id: \.id) { v in Text(v.name).tag(v.id) }
                     } else {
                         ForEach(SpeechSettings.cloudVoices, id: \.self) { Text($0.capitalized).tag($0) }
                     }
@@ -424,21 +440,27 @@ struct SettingsView: View {
                         .accessibilityLabel("Speech rate")
                     Text("Fast").font(T.caption).foregroundStyle(P.ink3)
                 }
-                .disabled(!state.voiceOn)
+                .disabled(!state.voiceOn || state.voiceEngine == .mistral)  // Mistral has no speed setting
                 LabeledContent("Test") {
                     Button("Play a test reply") { state.playTestReply() }
                         .accessibilityHint("Speaks one sample line in the chosen voice. No microphone needed.")
                 }
                 .disabled(!state.voiceOn)
-                Text(state.voiceEngine == .system
-                     ? "Spoken on this Mac: no key, nothing leaves your computer. The talk keys or Esc stop it at once."
-                     : (KeychainStore.has(account: "OPENAI_API_KEY")
-                        ? "Each reply's text goes to OpenAI with your OpenAI key and plays as it streams. The talk keys or Esc stop it at once."
-                        : "Needs an OpenAI key (Settings > Models). Until then replies are spoken on this Mac."))
+                Text(spokenRepliesNote)
                     .font(T.callout).foregroundStyle(P.ink2)
             }
         }
         .onAppear { microphoneList = state.microphones.inputDevices() }
+    }
+
+    var spokenRepliesNote: String {
+        guard let account = state.voiceEngine.keyAccount else {
+            return "Spoken on this Mac: no key, nothing leaves your computer. The talk keys or Esc stop it at once."
+        }
+        let company = state.voiceEngine == .mistral ? "Mistral" : "OpenAI"
+        return KeychainStore.has(account: account)
+            ? "Each reply's text goes to \(company) with your \(company) key and plays as it streams. The talk keys or Esc stop it at once."
+            : "Needs a key from \(company) (Settings > Models). Until then replies are spoken on this Mac."
     }
 
     @ViewState var launchAtLogin = false

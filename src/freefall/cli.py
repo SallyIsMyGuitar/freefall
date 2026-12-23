@@ -25,7 +25,11 @@ DEFAULT_PING_MODELS = {
     "gemini": "gemini:gemini-3.1-flash-lite",
     "openrouter": "openrouter:google/gemini-3.1-flash-lite",
     "deepseek": "deepseek:deepseek-flash",
+    "mistral": "mistral:mistral-5-nano",
 }
+
+# Speech-to-text when Mistral is the planner and the user named no other (serve_notes).
+MISTRAL_STT = "mistral:voxtral-mini-transcribe-3-1"
 
 
 # --------------------------------------------------------------------- helpers
@@ -383,6 +387,7 @@ KEY_ENV_FOR = {
     "gemini": "GEMINI_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
+    "mistral": "MISTRAL_API_KEY",
     "vercel": "AI_GATEWAY_API_KEY",
 }
 
@@ -396,6 +401,7 @@ APP_PROVIDERS = {
     "anthropic": "anthropic",
     "gemini": "gemini",
     "deepseek": "deepseek",
+    "mistral": "mistral",
     "vercel": "vercel",
     "vercel ai gateway": "vercel",
     "local": "ollama",
@@ -796,6 +802,7 @@ def cmd_doctor(args) -> int:
         "gemini",
         "openrouter",
         "deepseek",
+        "mistral",
         "vercel",
         "openai-compatible",
         "typesafe",
@@ -1707,6 +1714,16 @@ def serve_notes(cfg: Config) -> list[str]:
     if not _vendor_has_key(cfg, cfg.decider):
         notes.append(f"safety checker {cfg.decider} has no key, using the offline 'local' checker")
         cfg.decider = "local"
+    if (
+        _key_vendor(cfg.provider) == "mistral"
+        and _vendor_has_key(cfg, cfg.provider)
+        and "stt" not in cfg.named
+        and cfg.stt == Config.stt
+    ):
+        # Mistral already gets the screen; the voice goes there too instead of
+        # to a second company, also when an OpenAI key is set.
+        cfg.stt = MISTRAL_STT
+        notes.append(f"the model runs on Mistral, so speech-to-text uses {cfg.stt} (set stt to choose another)")
     if (
         not _vendor_has_key(cfg, cfg.stt)
         and _key_vendor(cfg.provider) == "deepseek"

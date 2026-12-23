@@ -242,8 +242,8 @@ public final class ClientSession {
     /// Swap the voice (Settings > Voice changed): stops the old one first.
     public func setSpeech(_ settings: SpeechSettings?, key: () -> String?) {
         speaker?.stop()
-        speaker = settings.flatMap { Speech.make($0, openAIKey: key) }
-        if let cloud = speaker as? OpenAISpeech {
+        speaker = settings.flatMap { Speech.make($0, key: key) }
+        if let cloud = speaker as? CloudSpeech {
             cloud.onError = { [weak self] m in DispatchQueue.main.async { self?.events.log(m) } }
         }
     }

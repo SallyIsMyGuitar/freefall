@@ -39,14 +39,17 @@ enum Connect {
         }
         cfg.speakLive = args.flags.contains("speak")
         cfg.sendsMicrophone = false  // this client never opens the microphone (public #1182)
-        // --tts system|openai|off: speak `say` lines (off by default here).
+        // --tts system|openai|mistral|off: speak `say` lines (off by default here).
         switch args.options["tts"] {
         case nil, "off": break
         case "system": cfg.speech = SpeechSettings(enabled: true, engine: .system)
         case "openai":
             cfg.speech = SpeechSettings(enabled: true, engine: .openai)
             cfg.speechKey = { ProcessInfo.processInfo.environment["OPENAI_API_KEY"] }
-        case let t?: fail("unknown --tts '\(t)' (system|openai|off)")
+        case "mistral":
+            cfg.speech = SpeechSettings(enabled: true, engine: .mistral)
+            cfg.speechKey = { ProcessInfo.processInfo.environment["MISTRAL_API_KEY"] }
+        case let t?: fail("unknown --tts '\(t)' (system|openai|mistral|off)")
         }
         if args.flags.contains("overlay") {
             let o = OverlayController()

@@ -8,6 +8,8 @@
   openai-compatible:<model> a local or self-hosted server; the key is optional
   deepseek:asr            DeepSeek /v1/tools/asr (one model, up to 120 s per request;
                           only when DeepSeek is the model, see cli.serve_notes)
+  mistral:<model>         Mistral /v1/audio/transcriptions, e.g. voxtral-mini-transcribe-3-1 (the
+                          default when Mistral is the model, see cli.serve_notes)
   parakeet:v3, canary:180m-flash, whisper:small, whisper:turbo
                           a speech model on this computer, no key (audio/local_speech.py)
   fake:<text>             returns fixed text (tests)
@@ -79,7 +81,7 @@ def language_name(code: str | None) -> str:
     return LANGUAGES.get(base, base)
 
 
-VENDOR_LABELS = {"openai": "OpenAI", "groq": "Groq", "deepseek": "DeepSeek", "gemini": "Gemini"}
+VENDOR_LABELS = {"openai": "OpenAI", "groq": "Groq", "deepseek": "DeepSeek", "mistral": "Mistral", "gemini": "Gemini"}
 
 
 class MissingSTTKey(RuntimeError):
@@ -158,6 +160,18 @@ class OpenAITranscription:
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")
         return (resp.json().get("text") or "").strip()
+
+
+class MistralTranscription(OpenAITranscription):
+    """OpenAI's request shape, but Mistral has no `response_format` field."""
+
+    def __init__(self, model: str, api_key: str | None, base_url: str, language: str = ""):
+        super().__init__(model or "voxtral-mini-transcribe-3-1", api_key, base_url, "mistral", language)
+
+    def form(self) -> dict[str, str]:
+        data = super().form()
+        del data["response_format"]
+        return data
 
 
 class GeminiTranscription:
@@ -429,6 +443,8 @@ def make_stt(spec: str, config: Config) -> STT:
         return OpenAITranscription(model, config.api_key(vendor), config.base_url(vendor), vendor, language)
     if vendor == "deepseek":
         return DeepSeekTranscription(config.api_key("deepseek"), config.base_url("deepseek"))
+    if vendor == "mistral":
+        return MistralTranscription(model, config.api_key("mistral"), config.base_url("mistral"), language)
     if is_local(spec):
         return LocalTranscription(spec, normalize_language(language))
     if vendor == "gemini":

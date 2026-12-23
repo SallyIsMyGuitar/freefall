@@ -3,7 +3,7 @@ server that speaks /v1/chat/completions. OpenRouter subclasses this."""
 
 from __future__ import annotations
 
-from typing import AsyncIterator, Sequence
+from typing import Any, AsyncIterator, Sequence
 from urllib.parse import urlsplit
 
 from ..commands import model_space
@@ -83,6 +83,10 @@ class OpenAICompatibleProvider:
             p["reasoning_effort"] = self.reasoning_effort
         return p
 
+    def delta_text(self, content: Any) -> str:
+        """The answer text in one streamed `delta.content`."""
+        return content or ""
+
     async def stream(
         self,
         messages: list[Message],
@@ -107,7 +111,7 @@ class OpenAICompatibleProvider:
                 msg = err.get("message", "") if isinstance(err, dict) else str(err)
                 raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
             for choice in ev.get("choices") or []:
-                text = (choice.get("delta") or {}).get("content")
+                text = self.delta_text((choice.get("delta") or {}).get("content"))
                 if text:
                     self.timing.mark_token()
                     yield text

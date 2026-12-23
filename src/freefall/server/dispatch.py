@@ -226,6 +226,7 @@ VENDOR_NAMES = {
     "anthropic": "Anthropic",
     "gemini": "Gemini",
     "deepseek": "DeepSeek",
+    "mistral": "Mistral",
     "vercel": "Vercel AI Gateway",
     "typesafe": "Typesafe",
 }
