@@ -58,14 +58,16 @@ def test_only_the_answer_is_read_not_the_reasoning(monkeypatch):
     assert req.headers["authorization"] == "Bearer test-key"
 
 
-def test_the_request_asks_for_little_reasoning_and_leaves_room_for_it():
-    p = get_provider(SPEC, Config())
+@pytest.mark.parametrize("spec", [SPEC, "mistral:mistral-5-nano"])
+def test_the_request_asks_for_little_reasoning_and_leaves_room_for_it(spec):
+    p = get_provider(spec, Config())
     body = p.payload([Message("user", "hi")], [Frame(jpeg=b"x", width=1, height=1, t=0.0)], 600)
     assert body["reasoning_effort"] == "low" and body["max_tokens"] > 600
     assert "stream_options" not in body  # not in Mistral's API
+    assert "temperature" not in body  # HTTP 400: controlled by reasoning_effort
     assert body["messages"][-1]["content"][0]["type"] == "image_url"
     assert p.coordinate_space == NORM1000
-    assert get_provider(SPEC, Config(reasoning_effort="high")).payload([], [], 1)["reasoning_effort"] == "high"
+    assert get_provider(spec, Config(reasoning_effort="high")).payload([], [], 1)["reasoning_effort"] == "high"
 
 
 def test_no_key_is_said_plainly(monkeypatch):

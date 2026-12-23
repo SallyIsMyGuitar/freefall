@@ -38,6 +38,8 @@ class MistralProvider(OpenAICompatibleProvider):
         p = super().payload(messages, images, max_tokens + REASONING_HEADROOM)
         # Not a field of Mistral's API; the last chunk carries `usage` anyway.
         del p["stream_options"]
+        # Refused with HTTP 400: reasoning_effort controls it for these models.
+        del p["temperature"]
         return p
 
     def delta_text(self, content: Any) -> str:
