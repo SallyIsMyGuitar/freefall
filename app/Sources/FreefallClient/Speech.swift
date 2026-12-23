@@ -316,8 +316,8 @@ public final class MistralSpeech: CloudSpeech {
     public static let endpoint = URL(string: "https://api.mistral.ai/v1/audio/speech")!
     public static let model = "voxtral-mini-tts-3-1"
 
-    public init(key: String, voice: String, sink: PCMSink = VoicePlayer(), fallback: SpeechEngine? = nil,
-                fetch: @escaping Fetch = CloudSpeech.urlSessionFetch) {
+    public override init(key: String, voice: String, sink: PCMSink = VoicePlayer(), fallback: SpeechEngine? = nil,
+                         fetch: @escaping Fetch = CloudSpeech.urlSessionFetch) {
         super.init(key: key, voice: voice, sink: sink, fallback: fallback, fetch: fetch)
     }
 
