@@ -277,15 +277,21 @@ final class AppState: ObservableObject {
         SpeechSettings(enabled: voiceOn, engine: voiceEngine, voice: voiceName.isEmpty ? nil : voiceName, rate: voiceRate)
     }
 
+    /// The picked cloud voice's key, read from the Keychain when it is needed; nil for the voice on this Mac.
+    var speechKey: () -> String? {
+        let account = voiceEngine.keyAccount
+        return { account.flatMap { KeychainStore.read(account: $0) } }
+    }
+
     /// The running session keeps its engine; swap it for the new settings.
     func speechChanged() {
         session?.speakLive = liveVoice
-        session?.setSpeech(speechSettings, key: { KeychainStore.read(account: "OPENAI_API_KEY") })
+        session?.setSpeech(speechSettings, key: speechKey)
     }
 
     /// "Play a test reply" (onboarding and Settings > Voice): one fixed line in
     /// the picked voice. No microphone, no brain. The cloud voice sends only
-    /// this line to OpenAI, and only with its key saved; otherwise it plays on this Mac.
+    /// this line to its company, and only with its key saved; otherwise it plays on this Mac.
     static let testReplyText = "Hi, I'm Freefall. Hold the talk keys and tell me what to do."
     var testVoice: SpeechEngine?
 
@@ -293,7 +299,7 @@ final class AppState: ObservableObject {
         testVoice?.stop()
         var s = speechSettings
         s.enabled = true
-        testVoice = Speech.make(s, openAIKey: { KeychainStore.read(account: "OPENAI_API_KEY") })
+        testVoice = Speech.make(s, key: speechKey)
         testVoice?.speak(text)
     }
 
@@ -584,6 +590,9 @@ final class AppState: ObservableObject {
 
     // MARK: - What leaves the Mac
 
+    /// Replies are read out by Mistral, so their text goes there whatever the model is.
+    var mistralSpeaks: Bool { voiceOn && voiceEngine == .mistral && KeychainStore.has(account: "MISTRAL_API_KEY") }
+
     /// Who receives data: the model's company, the Live model's (only while
     /// Live is on), OpenAI when its key is saved (speech-to-text and the
     /// safety check), and whoever the connected brain reported it uses.
@@ -591,6 +600,7 @@ final class AppState: ObservableObject {
         Disclosure.recipients(provider: provider, model: model, liveProvider: includeLive ? LiveProviders.forApp(liveProvider) : nil,
                               openAIKey: KeychainStore.has(account: "OPENAI_API_KEY"), localBaseURL: localBaseURL,
                               voiceLocal: voiceStaysLocal, decider: deciderSpec,
+                              voiceCompany: mistralSpeaks ? "Mistral" : nil,
                               brainSpecs: brainReportsSpecs,
                               baseURL: { self.brainBaseURL(vendor: $0) })
     }
@@ -935,7 +945,7 @@ final class AppState: ObservableObject {
         cfg.speakLive = liveVoice
         cfg.speech = speechSettings
         // Read only when the cloud voice is picked; it stays in this process.
-        cfg.speechKey = { KeychainStore.read(account: "OPENAI_API_KEY") }
+        cfg.speechKey = speechKey
         // Push to talk's last path: Apple's speech, on this Mac only.
         cfg.onDeviceSpeech = AppleOnDeviceSpeech()
         cfg.speechLocale = SpeechFallback.locale(voiceLanguage: voiceLanguage)

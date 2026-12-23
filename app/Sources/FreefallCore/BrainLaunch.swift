@@ -5,6 +5,12 @@ import Foundation
 /// which keys, which command, and what to tell the user when it fails.
 /// The process itself lives in FreefallClient/BrainProcess.swift.
 public enum BrainLaunch {
+    /// A model offered by name.
+    public struct ModelOption: Equatable, Sendable {
+        public let id: String
+        public let name: String
+    }
+
     /// A provider the app offers, with the brain's vendor prefix and key name.
     public struct Provider: Equatable, Sendable {
         public let name: String  // shown in the UI and stored in UserDefaults
@@ -12,6 +18,8 @@ public enum BrainLaunch {
         public let keyAccount: String?  // Keychain account = env var name
         public let defaultModel: String
         public let keyHint: String  // where to get a key, plain words
+        /// Models offered as a one-click choice next to the model field; empty = the field alone.
+        public var modelChoices: [ModelOption] = []
         /// Replays a fixed script without looking at the screen: dry run only.
         public var scripted: Bool { vendor == "fake" }
     }
@@ -51,6 +59,10 @@ public enum BrainLaunch {
                  defaultModel: "gemini-3.1-flash-lite", keyHint: "aistudio.google.com/apikey"),
         Provider(name: "DeepSeek", vendor: "deepseek", keyAccount: "DEEPSEEK_API_KEY",
                  defaultModel: "deepseek-flash", keyHint: "platform.deepseek.com/api_keys"),
+        Provider(name: "Mistral", vendor: "mistral", keyAccount: "MISTRAL_API_KEY",
+                 defaultModel: "mistral-5-flash", keyHint: "console.mistral.ai/api-keys",
+                 modelChoices: [ModelOption(id: "mistral-5-flash", name: "Flash 5"),
+                                ModelOption(id: "mistral-5-nano", name: "Nano 5")]),
         Provider(name: "Local", vendor: "ollama", keyAccount: nil,
                  defaultModel: "qwen3-vl:4b-instruct", keyHint: "Runs on this Mac with Ollama, no key needed"),
         Provider(name: ChatGPTPlan.providerName, vendor: "chatgpt", keyAccount: nil,

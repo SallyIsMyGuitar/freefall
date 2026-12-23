@@ -14,7 +14,8 @@ enum KeyCheckPhase: Equatable {
 extension OnboardingView {
     static let manualProviders: [(value: String, title: String)] = [
         ("OpenAI", "OpenAI"), ("Anthropic", "Anthropic"), ("Gemini", "Gemini"),
-        ("OpenRouter", "OpenRouter"), ("DeepSeek", "DeepSeek"), ("Local", "Ollama"),
+        ("OpenRouter", "OpenRouter"), ("DeepSeek", "DeepSeek"), ("Mistral", "Mistral"),
+        ("Local", "Ollama"),
     ]
 
     var chosen: BrainLaunch.Provider { BrainLaunch.provider(named: state.provider) }
@@ -307,6 +308,10 @@ extension OnboardingView {
                 }
             }
             .obControl("Model name", hint: "The model id for \(chosen.name). The default is fine.")
+            if !chosen.modelChoices.isEmpty {
+                OBSegments(label: "Model", options: chosen.modelChoices.map { (value: $0.id, title: $0.name) },
+                           selection: Binding(get: { state.model }, set: { state.model = $0; state.applyBrainSettings() }))
+            }
         }
     }
 

@@ -15,6 +15,7 @@ public enum Disclosure {
         case "anthropic", "claude": return "Anthropic"
         case "gemini", "google", "gemini-live", "gemini-duplex", "gemini-computer-use": return "Google"
         case "deepseek": return "DeepSeek"
+        case "mistral": return "Mistral"
         case "dashscope", "qwen", "qwen-omni": return "Alibaba Cloud"
         case "vercel": return "Vercel"
         case "groq": return "Groq"  // speech-to-text
@@ -101,13 +102,15 @@ public enum Disclosure {
     /// named with its key saved: the safety check still uses it.
     /// `decider`: the brain's safety checker spec (`gemini-decision:...`),
     /// named by its company (`deciderCompany`).
+    /// `voiceCompany`: who turns replies into speech when that is a cloud voice
+    /// other than OpenAI's (which its saved key already names).
     /// `brainSpecs`: the planner, safety check and speech-to-text the
     /// connected brain reported (`session.created`), named with `recipient`.
     /// A brain the app did not start can use other companies than the app's
     /// settings say (a key in the shell it was started from).
     public static func recipients(provider: String, model: String? = nil, liveProvider: String?, openAIKey: Bool,
                                   localBaseURL: String? = nil, voiceLocal: Bool = false,
-                                  decider: String? = nil,
+                                  decider: String? = nil, voiceCompany: String? = nil,
                                   brainSpecs: [String] = [], baseURL: (String) -> String? = { _ in nil }) -> [String] {
         var out: [String] = []
         func add(_ name: String?) { if let name, !out.contains(name) { out.append(name) } }
@@ -118,6 +121,7 @@ public enum Disclosure {
         }
         add(deciderCompany(decider))
         if openAIKey { add("OpenAI") }
+        add(voiceCompany)
         brainSpecs.forEach { add(recipient(spec: $0, baseURL: baseURL)) }
         return out
     }

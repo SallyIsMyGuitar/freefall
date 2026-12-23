@@ -201,13 +201,13 @@ final class FakeSink: PCMSink {
             #expect(fake.spoken.count == 2)  // stopped sessions stay quiet until the next request
         }
         // Voice off, and default settings (spoken replies are opt-in): no engine at all.
-        #expect(Speech.make(SpeechSettings(enabled: false), openAIKey: { "k" }) == nil)
-        #expect(Speech.make(SpeechSettings(), openAIKey: { "k" }) == nil)
+        #expect(Speech.make(SpeechSettings(enabled: false), key: { "k" }) == nil)
+        #expect(Speech.make(SpeechSettings(), key: { "k" }) == nil)
         #expect(!SpeechSettings().enabled)
         // Turned on: the on-device voice, or the cloud voice with a key.
-        #expect(Speech.make(SpeechSettings(enabled: true), openAIKey: { "k" }) is SystemSpeech)
-        #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai), openAIKey: { "  " }) is SystemSpeech)
-        #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai, voice: "nova"), openAIKey: { "k" }) is OpenAISpeech)
+        #expect(Speech.make(SpeechSettings(enabled: true), key: { "k" }) is SystemSpeech)
+        #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai), key: { "  " }) is SystemSpeech)
+        #expect(Speech.make(SpeechSettings(enabled: true, engine: .openai, voice: "nova"), key: { "k" }) is OpenAISpeech)
         // freefall-client and other configs without speech stay silent.
         #expect(ClientSession(config: SessionConfig()).speaker == nil)
     }
@@ -267,6 +267,26 @@ final class FakeSink: PCMSink {
         #expect(body?["model"] as? String == OpenAISpeech.model && body?["voice"] as? String == "nova")
         #expect(body?["response_format"] as? String == "pcm" && body?["input"] as? String == "Search is at the top.")
         #expect(body?["speed"] as? Double == 1.0)
+    }
+
+    @Test func mistralVoiceAsksForItsVoiceAndPlaysTheStreamedWav() async throws {
+        #expect(Speech.make(SpeechSettings(enabled: true, engine: .mistral), key: { nil }) is SystemSpeech)
+        #expect(Speech.make(SpeechSettings(enabled: true, engine: .mistral), key: { "k" }) is MistralSpeech)
+        let sink = FakeSink()
+        let reqs = Box<[URLRequest]>([])
+        let header = Data("RIFF".utf8) + Data([0, 0, 0, 0]) + Data("WAVEfmt ".utf8)
+            + Data([16, 0, 0, 0, 1, 0, 1, 0, 0xC0, 0x5D, 0, 0, 0x80, 0xBB, 0, 0, 2, 0, 16, 0]) + Data("data".utf8) + Data([4, 0, 0, 0])
+        let event = "data: {\"type\":\"speech.audio.delta\",\"audio_data\":\"\((header + Data([1, 0, 2, 0])).base64EncodedString())\"}\n\n"
+        let tts = MistralSpeech(key: "test-key", voice: "voice_3158", sink: sink,
+                                fetch: Self.slowFetch([Data(event.utf8)], requests: reqs))
+        tts.speak("Hallo")
+        await waitUntil { !sink.chunks.isEmpty }
+        #expect(sink.chunks == [Data([1, 0, 2, 0])])
+        let req = try #require(reqs.value.first)
+        #expect(req.url?.host == "api.mistral.ai" && req.value(forHTTPHeaderField: "Authorization") == "Bearer test-key")
+        let body = try JSONSerialization.jsonObject(with: try #require(req.httpBody)) as? [String: Any]
+        #expect(body?["voice_id"] as? String == "voice_3158" && body?["model"] as? String == MistralSpeech.model)
+        #expect(body?["response_format"] as? String == "wav" && body?["stream"] as? Bool == true)
     }
 
     @Test func stopCancelsCloudPlayback() async {
